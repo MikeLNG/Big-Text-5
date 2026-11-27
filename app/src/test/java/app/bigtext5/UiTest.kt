@@ -1,14 +1,10 @@
 package app.bigtext5
 
 import android.graphics.Bitmap
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
+import android.graphics.Canvas
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Rule
 import org.junit.Test
@@ -24,11 +20,14 @@ import java.io.FileOutputStream
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w393dp-h873dp-xxhdpi")
 class UiTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val outDir = File("build/screenshots").apply { mkdirs() }
 
     private fun save(name: String) {
-        val bmp = compose.onRoot().captureToImage().asAndroidBitmap()
+        compose.waitForIdle()
+        val root = compose.activity.window.decorView
+        val bmp = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        root.draw(Canvas(bmp))
         FileOutputStream(File(outDir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
@@ -64,7 +63,7 @@ class UiTest {
         save("fonts")
     }
 
-    @Test @Config(qualifiers = "w873dp-h393dp-xxhdpi-land")
+    @Test @Config(qualifiers = "w873dp-h393dp-land-xxhdpi")
     fun fullScreen() {
         compose.setContent {
             AppTheme { FullScreen("Hello there, this is big text", TextStyleSpec("atkinson"), onClose = {}) }
