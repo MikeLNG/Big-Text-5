@@ -59,6 +59,6 @@ class StoreTest {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         org.robolectric.Shadows.shadowOf(ctx as android.app.Application).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         val p = Pins.diagnose(ctx)
-        assertTrue(p != null && !p.fixInChannel)
+        assertEquals(Pins.Fix.APP, p?.fix)
     }
 }

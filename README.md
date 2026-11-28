@@ -9,6 +9,7 @@ Type anything and show it as big as it fits on a landscape screen, or pin it to 
   - On Android 16+ it asks to be a Live Update, so it can show as a chip in the status bar.
   - Tap it to open full screen. That works from the lock screen too, without unlocking, because the text is already visible there.
   - Pins come back after a reboot (once you first unlock) and after app updates.
+  - If a pin doesn't show, a red card in the app says why, including when Do Not Disturb or a Mode is hiding it.
   - The notification uses the system font: Android doesn't let notifications use custom fonts without dropping the Live Update chip.
 - **Fonts:** 27 fonts, most of which keep look-alike characters apart. Every one is previewed with `AaBbCc 0oO 1Il`. Tap ☆ to add a font to Favourites at the top of the list.
   - Monospace: Atkinson Hyperlegible Mono, JetBrains Mono, B612 Mono, Intel One Mono, Source Code Pro, IBM Plex Mono, Fira Mono, Fira Code, Cascadia Mono, Red Hat Mono, Hack, DejaVu Sans Mono, Inconsolata, Overpass Mono, and the five Monaspace styles (Neon, Argon, Xenon, Radon, Krypton).

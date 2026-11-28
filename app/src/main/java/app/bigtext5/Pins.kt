@@ -65,26 +65,31 @@ object Pins {
 
     /**
      * Why pinned notes wouldn't show, in plain words, or null if everything looks fine.
-     * [Problem.fixInChannel] says whether the fix is in the "Pinned notes" category rather than the app.
+     * [Problem.fix] says which settings screen fixes it.
      */
-    data class Problem(val message: String, val fixInChannel: Boolean)
+    enum class Fix { APP, CHANNEL, DND }
+    data class Problem(val message: String, val fix: Fix)
 
     fun diagnose(context: Context): Problem? {
         val nm = nm(context)
         if (context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
-            return Problem("Notifications aren't allowed for Big Text 5, so pins can't show.", false)
+            return Problem("Notifications aren't allowed for Big Text 5, so pins can't show.", Fix.APP)
         if (!nm.areNotificationsEnabled())
-            return Problem("Notifications are turned off for Big Text 5, so pins can't show.", false)
+            return Problem("Notifications are turned off for Big Text 5, so pins can't show.", Fix.APP)
         ensureChannel(context)
         val ch = nm.getNotificationChannel(CHANNEL_ID)
         return when {
-            ch == null -> Problem("The Pinned notes category is missing.", false)
+            ch == null -> Problem("The Pinned notes category is missing.", Fix.APP)
             ch.importance == NotificationManager.IMPORTANCE_NONE ->
-                Problem("The Pinned notes category is turned off, so pins can't show.", true)
+                Problem("The Pinned notes category is turned off, so pins can't show.", Fix.CHANNEL)
             ch.importance == NotificationManager.IMPORTANCE_MIN ->
-                Problem("Pinned notes are set to minimised, so they're hidden from the status bar and lock screen.", true)
+                Problem("Pinned notes are set to minimised, so they're hidden from the status bar and lock screen.", Fix.CHANNEL)
             ch.lockscreenVisibility == Notification.VISIBILITY_SECRET ->
-                Problem("Pinned notes are hidden on the lock screen.", true)
+                Problem("Pinned notes are hidden on the lock screen.", Fix.CHANNEL)
+            // Do Not Disturb or a Mode can hide notifications even though Android reports them as posted.
+            nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL &&
+                nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN && !ch.canBypassDnd() ->
+                Problem("Do Not Disturb (or a Mode) is on and may be hiding your pins. Turn it off, or allow Big Text 5 as an exception.", Fix.DND)
             else -> null
         }
     }

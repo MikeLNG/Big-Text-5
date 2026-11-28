@@ -26,6 +26,8 @@
             </intent-filter>
         </activity>
 
+        <!-- showWhenLocked must be in the manifest: the lock screen reads it here to decide whether
+             tapping the pin (or its Full screen button) needs an unlock first. -->
         <activity
             android:name=".FullScreenActivity"
             android:exported="false"
@@ -33,6 +35,7 @@
             android:taskAffinity="app.bigtext5.fullscreen"
             android:excludeFromRecents="true"
             android:screenOrientation="sensorLandscape"
+            android:showWhenLocked="true"
             android:theme="@style/Theme.BigText5.FullScreen" />
 
         <receiver android:name=".PinDismissedReceiver" android:exported="false" />

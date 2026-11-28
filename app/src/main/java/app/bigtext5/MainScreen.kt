@@ -65,7 +65,7 @@ interface MainActions {
     fun showFullScreen(text: String, style: TextStyleSpec)
     fun pin(text: String, style: TextStyleSpec)
     fun unpin(slot: Int)
-    fun openNotificationSettings(channel: Boolean)
+    fun openSettings(fix: Pins.Fix)
     fun readLicence(fontFile: String): String
 }
 
@@ -99,8 +99,12 @@ fun MainScreen(
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Text(status.message, style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = { actions.openNotificationSettings(status.fixInChannel) }) {
-                            Text(if (status.fixInChannel) "Open Pinned notes settings" else "Open notification settings")
+                        TextButton(onClick = { actions.openSettings(status.fix) }) {
+                            Text(when (status.fix) {
+                                Pins.Fix.APP -> "Open notification settings"
+                                Pins.Fix.CHANNEL -> "Open Pinned notes settings"
+                                Pins.Fix.DND -> "Open Do Not Disturb settings"
+                            })
                         }
                     }
                 }
@@ -233,7 +237,7 @@ fun MainScreen(
         text = { Text(pinMessage) },
         confirmButton = { TextButton(onClick = onDismissMessage) { Text("OK") } },
         dismissButton = if (status != null) {
-            { TextButton(onClick = { onDismissMessage(); actions.openNotificationSettings(status.fixInChannel) }) { Text("Open settings") } }
+            { TextButton(onClick = { onDismissMessage(); actions.openSettings(status.fix) }) { Text("Open settings") } }
         } else null,
     )
 }

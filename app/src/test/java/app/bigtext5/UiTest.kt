@@ -36,7 +36,7 @@ class UiTest {
         override fun showFullScreen(text: String, style: TextStyleSpec) {}
         override fun pin(text: String, style: TextStyleSpec) {}
         override fun unpin(slot: Int) {}
-        override fun openNotificationSettings(channel: Boolean) {}
+        override fun openSettings(fix: Pins.Fix) {}
         override fun readLicence(fontFile: String) = ""
     }
 

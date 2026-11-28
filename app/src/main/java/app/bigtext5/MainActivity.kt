@@ -1,7 +1,11 @@
 package app.bigtext5
 
 import android.Manifest
+import android.app.NotificationManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
@@ -75,12 +79,35 @@ class MainActivity : ComponentActivity(), MainActions {
 
     override fun unpin(slot: Int) = Pins.unpin(this, slot)
 
-    override fun openNotificationSettings(channel: Boolean) {
-        val i = if (channel) Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-            .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-            .putExtra(Settings.EXTRA_CHANNEL_ID, Pins.CHANNEL_ID)
-        else Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-        runCatching { startActivity(i) }
+    override fun openSettings(fix: Pins.Fix) {
+        val app = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        val tries = when (fix) {
+            Pins.Fix.APP -> listOf(app)
+            Pins.Fix.CHANNEL -> listOf(
+                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, Pins.CHANNEL_ID),
+                app,
+            )
+            // The main Do Not Disturb / Modes page isn't a public constant; fall back to the priority page.
+            Pins.Fix.DND -> listOf(Intent("android.settings.ZEN_MODE_SETTINGS"), Intent(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS), app)
+        }
+        tries.firstOrNull { runCatching { startActivity(it) }.isSuccess }
+    }
+
+    // Do Not Disturb can be toggled from quick settings while the app is open, without a resume.
+    private val dndReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = refreshStatus()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        registerReceiver(dndReceiver, IntentFilter(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED), RECEIVER_NOT_EXPORTED)
+    }
+
+    override fun onStop() {
+        unregisterReceiver(dndReceiver)
+        super.onStop()
     }
 
     override fun readLicence(fontFile: String): String =
