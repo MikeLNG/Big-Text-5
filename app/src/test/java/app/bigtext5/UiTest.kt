@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Rule
@@ -55,7 +56,8 @@ class UiTest {
         }
         compose.setContent { AppTheme { MainScreen(noActions) } }
         compose.onNodeWithText("Big Text 5").assertExists()
-        compose.onNodeWithText("Pin to notifications (1/3)").assertIsEnabled()
+        compose.onNodeWithContentDescription("Pin").assertIsEnabled()
+        compose.onNodeWithText("Empty", useUnmergedTree = true).assertExists()
         save("main")
     }
 

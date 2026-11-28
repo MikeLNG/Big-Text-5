@@ -2,6 +2,7 @@
 
 Type anything and show it as big as it fits on a landscape screen, or pin it to your notifications. Built for Android 13+.
 
+- **Layout:** the text box and your 3 pin slots stay fixed at the top; everything else scrolls underneath. The small round buttons in the text box's corner are **Full screen** and **Pin**. Tap a pin slot to show it full screen; long-press it to **Remove** it or **Load into text box**.
 - **Full screen:** landscape, no status or navigation bars, screen stays on. The text is sized as large as it fits, wrapping only between words. Tap to show **Invert colours** and **Close**; back also closes.
 - **Pin:** up to 3 notes, each its own notification.
   - Shown in full on the lock screen. It can't be swiped away while the phone is locked.

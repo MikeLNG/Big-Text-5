@@ -26,11 +26,20 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -84,128 +93,107 @@ fun MainScreen(
     var licences by remember { mutableStateOf(false) }
 
     Scaffold(topBar = { TopAppBar(title = { Text("Big Text 5") }) }) { pad ->
-        LazyColumn(
-            Modifier.fillMaxSize().imePadding(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = pad.calculateTopPadding() + 4.dp, bottom = pad.calculateBottomPadding() + 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            if (status != null) item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(status.message, style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = { actions.openSettings(status.fix) }) {
-                            Text(when (status.fix) {
-                                Pins.Fix.APP -> "Open notification settings"
-                                Pins.Fix.CHANNEL -> "Open Pinned notes settings"
-                                Pins.Fix.DND -> "Open Do Not Disturb settings"
-                                Pins.Fix.FULL_SCREEN -> "Allow full screen notifications"
-                            })
+        Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()).imePadding()) {
+            // ---- fixed: text box, the 3 pin slots, divider ----
+            Column(Modifier.padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                InputBox(
+                    text = s.text,
+                    canPin = s.canPin,
+                    onText = { t -> Store.update { it.copy(text = t) } },
+                    onPin = { actions.pin(s.text, s.style) },
+                    onFullScreen = { actions.showFullScreen(s.text, s.style) },
+                )
+                PinSlots(
+                    pins = s.pins,
+                    onShow = { actions.showFullScreen(it.text, it.style) },
+                    onRemove = { actions.unpin(it.slot) },
+                    onLoad = { p -> Store.update { it.copy(text = p.text, style = p.style) } },
+                )
+            }
+            HorizontalDivider()
+
+            // ---- scrollable: everything else ----
+            LazyColumn(
+                Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = pad.calculateBottomPadding() + 32.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                if (status != null) item {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(status.message, style = MaterialTheme.typography.bodyMedium)
+                            TextButton(onClick = { actions.openSettings(status.fix) }) {
+                                Text(when (status.fix) {
+                                    Pins.Fix.APP -> "Open notification settings"
+                                    Pins.Fix.CHANNEL -> "Open Pinned notes settings"
+                                    Pins.Fix.DND -> "Open Do Not Disturb settings"
+                                    Pins.Fix.FULL_SCREEN -> "Allow full screen notifications"
+                                })
+                            }
                         }
                     }
                 }
-            }
-            item {
-                OutlinedTextField(
-                    value = s.text,
-                    onValueChange = { t -> Store.update { it.copy(text = t) } },
-                    label = { Text("Type anything") },
-                    minLines = 3,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            item {
-                // Landscape-shaped preview of what full screen will look like.
-                AutoFitText(
-                    s.text.ifBlank { "Type something above" }, s.style,
-                    Modifier.fillMaxWidth().aspectRatio(2f).clip(RoundedCornerShape(16.dp)), padding = 10.dp,
-                )
-            }
-            item {
-                // Both buttons stay solid; a blank text box gets a message instead of a greyed-out button.
-                var typeFirst by remember { mutableStateOf(false) }
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { if (s.text.isBlank()) typeFirst = true else actions.showFullScreen(s.text, s.style) },
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                    ) { Text("Full screen", fontSize = 17.sp) }
-                    Button(
-                        onClick = { if (s.text.isBlank()) typeFirst = true else actions.pin(s.text, s.style) },
-                        enabled = s.canPin,
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                    ) { Text("Pin to notifications (${s.pins.size}/${AppState.MAX_PINS})", fontSize = 17.sp) }
-                    Text(
-                        when {
-                            !s.canPin -> "All ${AppState.MAX_PINS} pins used. Remove one below to pin another."
-                            typeFirst && s.text.isBlank() -> "Type something first."
-                            else -> "Nothing shows in your notifications until you pin something."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (!s.canPin || (typeFirst && s.text.isBlank())) MaterialTheme.colorScheme.error
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                item {
+                    // Landscape-shaped preview of what full screen will look like.
+                    AutoFitText(
+                        s.text.ifBlank { "Type something above" }, s.style,
+                        Modifier.fillMaxWidth().aspectRatio(2f).clip(RoundedCornerShape(16.dp)), padding = 10.dp,
                     )
                 }
-            }
 
-            item { SectionTitle("Presets") }
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(s.presets, key = { it.id }) { p ->
-                        PresetCard(p.name, p.style, selected = p.style == s.style,
-                            onClick = { Store.update { it.copy(style = p.style) } },
-                            onLongClick = { editPreset = p })
+                item { SectionTitle("Presets") }
+                item {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(s.presets, key = { it.id }) { p ->
+                            PresetCard(p.name, p.style, selected = p.style == s.style,
+                                onClick = { Store.update { it.copy(style = p.style) } },
+                                onLongClick = { editPreset = p })
+                        }
+                        item { SavePresetCard { savePreset = true } }
                     }
-                    item { SavePresetCard { savePreset = true } }
+                    if (s.presets.isNotEmpty()) Text("Tap to use, long-press to rename or delete.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp))
                 }
-                if (s.presets.isNotEmpty()) Text("Tap to use, long-press to rename or delete.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp))
-            }
 
-            item { SectionTitle("Font") }
-            item {
-                Card(onClick = { fontPicker = true }, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(s.style.font.name, style = MaterialTheme.typography.labelLarge)
-                        Text(SAMPLE, style = s.style.toTextStyle().copy(
-                            color = MaterialTheme.colorScheme.onSurface, fontSize = 30.sp,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Start))
-                        Text("Tap to change", style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                item { SectionTitle("Font") }
+                item {
+                    Card(onClick = { fontPicker = true }, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(s.style.font.name, style = MaterialTheme.typography.labelLarge)
+                            Text(SAMPLE, style = s.style.toTextStyle().copy(
+                                color = MaterialTheme.colorScheme.onSurface, fontSize = 30.sp,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Start))
+                            Text("Tap to change", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
-            }
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Bold")
-                        if (!s.style.font.hasBold) Text("${s.style.font.name} only comes in one weight",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Bold")
+                            if (!s.style.font.hasBold) Text("${s.style.font.name} only comes in one weight",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = s.style.bold, onCheckedChange = { b -> Store.update { it.copy(style = it.style.copy(bold = b)) } })
                     }
-                    Switch(checked = s.style.bold, onCheckedChange = { b -> Store.update { it.copy(style = it.style.copy(bold = b)) } })
                 }
-            }
 
-            item { SectionTitle("Colours") }
-            item { ColoursSection(s.style) }
+                item { SectionTitle("Colours") }
+                item { ColoursSection(s.style) }
 
-            item { SectionTitle("Pinned (${s.pins.size}/${AppState.MAX_PINS})") }
-            if (s.pins.isEmpty()) item {
-                Text("Nothing pinned. Pinned notes stay in your notifications and on the lock screen until you remove them.",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            items(s.pins.sortedBy { it.slot }, key = { "pin${it.slot}" }) { p ->
-                PinnedCard(p, onShow = { actions.showFullScreen(p.text, p.style) }, onRemove = { actions.unpin(p.slot) })
-            }
-
-            item {
-                HorizontalDivider()
-                TextButton(onClick = { licences = true }) { Text("Font licences") }
+                item {
+                    HorizontalDivider()
+                    TextButton(onClick = { licences = true }) { Text("Font licences") }
+                }
             }
         }
     }
@@ -349,21 +337,80 @@ private fun ColourButton(label: String, color: Int, modifier: Modifier, onClick:
     }
 }
 
-// ---- pinned ----------------------------------------------------------------------------------
+// ---- input box and pin slots -------------------------------------------------------------
+
+private val SmallRound = 36.dp
+
+/** The text box, with small round Full screen and Pin buttons in its top-right corner. */
+@Composable
+private fun InputBox(text: String, canPin: Boolean, onText: (String) -> Unit, onPin: () -> Unit, onFullScreen: () -> Unit) {
+    Box(Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = text,
+            onValueChange = onText,
+            placeholder = { Text("Type anything") },
+            minLines = 3,
+            maxLines = 3,
+            // Keeps the text clear of the two buttons.
+            trailingIcon = { Spacer(Modifier.width(SmallRound * 2 + 14.dp)) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilledTonalIconButton(onClick = onFullScreen, enabled = text.isNotBlank(), modifier = Modifier.size(SmallRound)) {
+                Icon(painterResource(R.drawable.ic_fullscreen), contentDescription = "Full screen", modifier = Modifier.size(20.dp))
+            }
+            FilledIconButton(onClick = onPin, enabled = text.isNotBlank() && canPin, modifier = Modifier.size(SmallRound)) {
+                Icon(painterResource(R.drawable.ic_pin), contentDescription = "Pin", modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+}
+
+/** The 3 pin slots side by side. Tap a pin to show it full screen; long-press for Remove / Load. */
+@Composable
+private fun PinSlots(pins: List<PinnedNote>, onShow: (PinnedNote) -> Unit, onRemove: (PinnedNote) -> Unit, onLoad: (PinnedNote) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        (1..AppState.MAX_PINS).forEach { slot ->
+            val p = pins.firstOrNull { it.slot == slot }
+            Box(Modifier.weight(1f).height(56.dp)) {
+                if (p == null) EmptySlot(Modifier.fillMaxSize())
+                else PinSlot(p, Modifier.fillMaxSize(), onShow, onRemove, onLoad)
+            }
+        }
+    }
+}
 
 @Composable
-private fun PinnedCard(p: PinnedNote, onShow: () -> Unit, onRemove: () -> Unit) {
-    Card(colors = CardDefaults.cardColors(), modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            AutoFitText(p.text, p.style, Modifier.width(96.dp).height(54.dp).clip(RoundedCornerShape(10.dp)), padding = 4.dp)
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(p.text, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-                Text(p.style.font.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Column {
-                TextButton(onClick = onShow) { Text("Show") }
-                TextButton(onClick = onRemove) { Text("Remove", color = MaterialTheme.colorScheme.error) }
-            }
+private fun EmptySlot(modifier: Modifier) {
+    val outline = MaterialTheme.colorScheme.outlineVariant
+    Box(
+        modifier.drawBehind {
+            val r = 12.dp.toPx()
+            drawRoundRect(
+                color = outline, cornerRadius = CornerRadius(r, r),
+                style = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))),
+            )
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("Empty", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PinSlot(p: PinnedNote, modifier: Modifier, onShow: (PinnedNote) -> Unit, onRemove: (PinnedNote) -> Unit, onLoad: (PinnedNote) -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Box(modifier) {
+        AutoFitText(
+            p.text, p.style,
+            Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp))
+                .combinedClickable(onClick = { onShow(p) }, onLongClick = { menu = true }),
+            padding = 4.dp,
+        )
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text("Load into text box") }, onClick = { menu = false; onLoad(p) })
+            DropdownMenuItem(text = { Text("Remove", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; onRemove(p) })
         }
     }
 }
