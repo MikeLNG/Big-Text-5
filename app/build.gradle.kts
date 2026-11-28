@@ -13,11 +13,12 @@ android {
         minSdk = 33
         targetSdk = 36
         // Version = number of commits, so local and CI builds of the same commit match
-        // and a newer build always installs over an older one.
+        // and a newer build always installs over an older one. +100 because builds made while
+        // this lived inside the Screen Sleeper repo used that repo's (higher) commit count.
         val commits = providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }
             .standardOutput.asText.get().trim().toIntOrNull() ?: 1
-        versionCode = commits
-        versionName = "0.1.$commits"
+        versionCode = 100 + commits
+        versionName = "0.2.$commits"
     }
 
     signingConfigs {

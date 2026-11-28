@@ -22,7 +22,7 @@ Type anything and show it as big as it fits on a landscape screen, or pin it to 
 
 ## Install
 
-Download the APK from **Releases** (tags starting `bigtext5-`) or from the **Big Text 5** workflow's artifacts in **Actions**. All builds are signed with the same key (`keystore/`), so updates install over each other.
+Download the APK from **Releases**, or from the latest **Build APK** run's artifacts in **Actions**. All builds are signed with the same key (`keystore/`), so updates install over each other.
 
 ## Permissions
 
@@ -42,6 +42,5 @@ All fonts are bundled (Latin characters only, to keep the app small) under their
 ## Build
 
 ```bash
-cd Big-Text-5
 ./gradlew assembleRelease
 ```
