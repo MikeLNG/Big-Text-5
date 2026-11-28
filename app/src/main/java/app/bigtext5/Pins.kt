@@ -67,7 +67,7 @@ object Pins {
      * Why pinned notes wouldn't show, in plain words, or null if everything looks fine.
      * [Problem.fix] says which settings screen fixes it.
      */
-    enum class Fix { APP, CHANNEL, DND }
+    enum class Fix { APP, CHANNEL, DND, FULL_SCREEN }
     data class Problem(val message: String, val fix: Fix)
 
     fun diagnose(context: Context): Problem? {
@@ -90,6 +90,8 @@ object Pins {
             nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL &&
                 nm.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN && !ch.canBypassDnd() ->
                 Problem("Do Not Disturb (or a Mode) is on and may be hiding your pins. Turn it off, or allow Big Text 5 as an exception.", Fix.DND)
+            !canOpenOverLockScreen(context) ->
+                Problem("To open full screen from the lock screen, allow Big Text 5 to show full screen notifications.", Fix.FULL_SCREEN)
             else -> null
         }
     }
@@ -105,6 +107,62 @@ object Pins {
     fun restoreAll(context: Context) {
         Store.current.pins.forEach { runCatching { post(context, it) } }
     }
+
+    // ---- opening full screen over the lock screen ------------------------------------------------
+
+    private const val LAUNCH_CHANNEL_ID = "launch"
+    const val ACTION_LAUNCH = "app.bigtext5.LAUNCH"
+    private const val LAUNCH_ID_BASE = 100
+
+    private fun launchViaReceiver(context: Context, slot: Int) = PendingIntent.getBroadcast(
+        context, 10 + slot,
+        Intent(ACTION_LAUNCH).setPackage(context.packageName).putExtra(EXTRA_SLOT, slot),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    /**
+     * Opens [note] full screen from a notification button. Apps can't start a screen straight from a
+     * notification broadcast, so this posts a short-lived "full-screen intent" notification: on the
+     * lock screen Android launches it immediately (like an alarm); when unlocked it shows as a
+     * pop-up you tap.
+     */
+    fun launchFullScreen(context: Context, note: PinnedNote) {
+        val nm = nm(context)
+        nm.createNotificationChannel(
+            NotificationChannel(LAUNCH_CHANNEL_ID, "Opening full screen", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Briefly used to open a pinned note full screen over the lock screen."
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
+        )
+        val open = PendingIntent.getActivity(
+            context, 20 + note.slot,
+            FullScreenActivity.intent(context, note.text, note.style),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = Notification.Builder(context, LAUNCH_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Tap to show full screen")
+            .setContentText(note.text.lineSequence().first().take(80))
+            .setContentIntent(open)
+            .setFullScreenIntent(open, true)
+            .setAutoCancel(true)
+            .setTimeoutAfter(15_000)
+            .setCategory(Notification.CATEGORY_ALARM)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .build()
+        runCatching { nm.notify(LAUNCH_ID_BASE + note.slot, n) }
+    }
+
+    /** Clears any launcher notifications once full screen is open. */
+    fun clearLaunchers(context: Context) {
+        (1..AppState.MAX_PINS).forEach { nm(context).cancel(LAUNCH_ID_BASE + it) }
+    }
+
+    fun canOpenOverLockScreen(context: Context): Boolean =
+        runCatching { nm(context).canUseFullScreenIntent() }.getOrDefault(true)
 
     /** Posts [note]; returns an error message if Android refused it. */
     private fun post(context: Context, note: PinnedNote): String? {
@@ -133,7 +191,11 @@ object Pins {
             .setCategory(Notification.CATEGORY_STATUS)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setSortKey("pin${note.slot}")
-            .addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?, "Full screen", open).build())
+            // Notification buttons that open a screen always ask for an unlock first, so this one
+            // sends a broadcast instead; LaunchReceiver then opens full screen the way alarm apps do.
+            .addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?, "Full screen", launchViaReceiver(context, note.slot))
+                .setAuthenticationRequired(false)
+                .build())
             .addExtras(android.os.Bundle().apply {
                 putBoolean(EXTRA_REQUEST_PROMOTED_ONGOING, true)
                 putString(EXTRA_SHORT_CRITICAL_TEXT, firstLine.take(10))
@@ -150,6 +212,16 @@ class PinDismissedReceiver : BroadcastReceiver() {
         Store.init(context)
         val slot = intent.getIntExtra(Pins.EXTRA_SLOT, -1)
         Store.update { s -> s.copy(pins = s.pins.filterNot { it.slot == slot }) }
+    }
+}
+
+/** The pin's Full screen button. */
+class LaunchReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Pins.ACTION_LAUNCH) return
+        Store.init(context)
+        val slot = intent.getIntExtra(Pins.EXTRA_SLOT, -1)
+        Store.current.pins.firstOrNull { it.slot == slot }?.let { Pins.launchFullScreen(context, it) }
     }
 }
 

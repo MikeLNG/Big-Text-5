@@ -90,6 +90,10 @@ class MainActivity : ComponentActivity(), MainActions {
                 app,
             )
             // The main Do Not Disturb / Modes page isn't a public constant; fall back to the priority page.
+            Pins.Fix.FULL_SCREEN -> listOf(
+                Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, android.net.Uri.fromParts("package", packageName, null)),
+                app,
+            )
             Pins.Fix.DND -> listOf(Intent("android.settings.ZEN_MODE_SETTINGS"), Intent(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS), app)
         }
         tries.firstOrNull { runCatching { startActivity(it) }.isSuccess }

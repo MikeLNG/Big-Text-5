@@ -38,7 +38,7 @@ class StoreTest {
         val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
         Store.init(ctx)
         Store.update { AppState() }
-        assertEquals(null, Pins.diagnose(ctx))
+        Pins.diagnose(ctx).let { assertTrue("unexpected: $it", it == null || it.fix == Pins.Fix.FULL_SCREEN) }
 
         repeat(3) { assertEquals(Pins.PinResult.Ok, Pins.pin(ctx, "note $it", TextStyleSpec())) }
         assertEquals(Pins.PinResult.Full, Pins.pin(ctx, "fourth", TextStyleSpec()))
@@ -53,6 +53,24 @@ class StoreTest {
         assertEquals(Pins.PinResult.Ok, Pins.pin(ctx, "again", TextStyleSpec()))
         assertEquals(setOf(1, 2, 3), Store.current.pins.map { it.slot }.toSet())
         assertEquals(Pins.PinResult.Blank, Pins.pin(ctx, "   ", TextStyleSpec()))
+    }
+
+    @Test fun fullScreenButtonPostsAlarmStyleLauncher() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        org.robolectric.Shadows.shadowOf(ctx as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
+        Store.init(ctx)
+        Store.update { AppState() }
+        Pins.pin(ctx, "Gate 12", TextStyleSpec())
+        val pinned = nm.activeNotifications.first { it.id == 1 }.notification
+        val button = pinned.actions.first { it.title == "Full screen" }
+        assertTrue("button must not open a screen directly", !button.actionIntent.isActivity)
+
+        LaunchReceiver().onReceive(ctx, android.content.Intent(Pins.ACTION_LAUNCH).putExtra(Pins.EXTRA_SLOT, 1))
+        val launcher = nm.activeNotifications.first { it.id == 101 }.notification
+        assertTrue(launcher.fullScreenIntent != null)
+        Pins.clearLaunchers(ctx)
+        assertTrue(nm.activeNotifications.none { it.id == 101 })
     }
 
     @Test fun diagnoseSpotsMissingPermission() {

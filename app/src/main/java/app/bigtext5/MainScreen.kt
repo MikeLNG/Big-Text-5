@@ -104,6 +104,7 @@ fun MainScreen(
                                 Pins.Fix.APP -> "Open notification settings"
                                 Pins.Fix.CHANNEL -> "Open Pinned notes settings"
                                 Pins.Fix.DND -> "Open Do Not Disturb settings"
+                                Pins.Fix.FULL_SCREEN -> "Allow full screen notifications"
                             })
                         }
                     }

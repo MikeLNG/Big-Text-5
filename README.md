@@ -7,7 +7,7 @@ Type anything and show it as big as it fits on a landscape screen, or pin it to 
   - Shown in full on the lock screen. It can't be swiped away while the phone is locked.
   - Once unlocked you can swipe it away, or remove it in the app.
   - On Android 16+ it asks to be a Live Update, so it can show as a chip in the status bar.
-  - Tap it to open full screen. That works from the lock screen too, without unlocking, because the text is already visible there.
+  - Tap it to open full screen. On the lock screen, use its **Full screen** button: it opens over the lock screen the way an alarm's ring screen does (needs the *Full screen notifications* permission; the app shows a card if it's off). When unlocked, the button shows a pop-up to tap.
   - Pins come back after a reboot (once you first unlock) and after app updates.
   - If a pin doesn't show, a red card in the app says why, including when Do Not Disturb or a Mode is hiding it.
   - The notification uses the system font: Android doesn't let notifications use custom fonts without dropping the Live Update chip.
@@ -30,6 +30,7 @@ Download the APK from **Releases** (tags starting `bigtext5-`) or from the **Big
 | Notifications | For pinned notes. Asked the first time you pin. |
 | Promoted notifications | Lets pins show as a Live Update chip (Android 16+). |
 | Run at startup | Re-posts pinned notes after a reboot. |
+| Full screen notifications | Lets the pin's **Full screen** button open over the lock screen. |
 
 No internet permission. The only things stored are your text, pins, presets, favourites and settings.
 

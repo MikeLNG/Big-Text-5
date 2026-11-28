@@ -5,6 +5,8 @@
     <!-- Lets pinned notes show as a Live Update chip in the status bar (Android 16+). -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Opens a pinned note full screen over the lock screen, the way alarm apps show their ring screen. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
     <application
         android:name=".App"
@@ -39,6 +41,7 @@
             android:theme="@style/Theme.BigText5.FullScreen" />
 
         <receiver android:name=".PinDismissedReceiver" android:exported="false" />
+        <receiver android:name=".LaunchReceiver" android:exported="false" />
 
         <receiver android:name=".RestoreReceiver" android:exported="true">
             <intent-filter>
