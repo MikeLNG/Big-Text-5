@@ -13,7 +13,7 @@ import android.content.Intent
  * can be swiped away once unlocked (Android 14+ rule), and are removed from the app's list either way.
  */
 object Pins {
-    private const val CHANNEL_ID = "pinned"
+    const val CHANNEL_ID = "pinned"
     const val ACTION_DISMISSED = "app.bigtext5.PIN_DISMISSED"
     const val EXTRA_SLOT = "slot"
 
@@ -34,18 +34,62 @@ object Pins {
         nm(context).createNotificationChannel(channel)
     }
 
-    /** Pins [text] in the first free slot. Returns false if all slots are taken or the text is blank. */
-    fun pin(context: Context, text: String, style: TextStyleSpec): Boolean {
-        if (text.isBlank()) return false
+    sealed interface PinResult {
+        data object Ok : PinResult
+        data object Blank : PinResult
+        data object Full : PinResult
+        /** Saved in the app, but the phone isn't showing the notification. */
+        data class NotShown(val reason: String) : PinResult
+    }
+
+    /** Pins [text] in the first free slot and checks the phone is actually showing it. */
+    fun pin(context: Context, text: String, style: TextStyleSpec): PinResult {
+        if (text.isBlank()) return PinResult.Blank
         var added: PinnedNote? = null
         Store.update { s ->
             val slot = (1..AppState.MAX_PINS).firstOrNull { n -> s.pins.none { it.slot == n } } ?: return@update s
             added = PinnedNote(slot, text, style)
             s.copy(pins = s.pins + added!!)
         }
-        added?.let { post(context, it) }
-        return added != null
+        val note = added ?: return PinResult.Full
+        val error = runCatching { post(context, note) }.getOrElse { "${it.javaClass.simpleName}: ${it.message}" }
+        return when {
+            error != null -> PinResult.NotShown(error)
+            !isShowing(context, note.slot) -> PinResult.NotShown(problem(context) ?: "Android accepted the notification but isn't showing it.")
+            else -> PinResult.Ok
+        }
     }
+
+    fun isShowing(context: Context, slot: Int): Boolean =
+        runCatching { nm(context).activeNotifications.any { it.id == slot } }.getOrDefault(false)
+
+    /**
+     * Why pinned notes wouldn't show, in plain words, or null if everything looks fine.
+     * [Problem.fixInChannel] says whether the fix is in the "Pinned notes" category rather than the app.
+     */
+    data class Problem(val message: String, val fixInChannel: Boolean)
+
+    fun diagnose(context: Context): Problem? {
+        val nm = nm(context)
+        if (context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            return Problem("Notifications aren't allowed for Big Text 5, so pins can't show.", false)
+        if (!nm.areNotificationsEnabled())
+            return Problem("Notifications are turned off for Big Text 5, so pins can't show.", false)
+        ensureChannel(context)
+        val ch = nm.getNotificationChannel(CHANNEL_ID)
+        return when {
+            ch == null -> Problem("The Pinned notes category is missing.", false)
+            ch.importance == NotificationManager.IMPORTANCE_NONE ->
+                Problem("The Pinned notes category is turned off, so pins can't show.", true)
+            ch.importance == NotificationManager.IMPORTANCE_MIN ->
+                Problem("Pinned notes are set to minimised, so they're hidden from the status bar and lock screen.", true)
+            ch.lockscreenVisibility == Notification.VISIBILITY_SECRET ->
+                Problem("Pinned notes are hidden on the lock screen.", true)
+            else -> null
+        }
+    }
+
+    private fun problem(context: Context) = diagnose(context)?.message
 
     fun unpin(context: Context, slot: Int) {
         nm(context).cancel(slot)
@@ -54,10 +98,11 @@ object Pins {
 
     /** Re-posts every pinned note (after a reboot or app update). */
     fun restoreAll(context: Context) {
-        Store.current.pins.forEach { post(context, it) }
+        Store.current.pins.forEach { runCatching { post(context, it) } }
     }
 
-    private fun post(context: Context, note: PinnedNote) {
+    /** Posts [note]; returns an error message if Android refused it. */
+    private fun post(context: Context, note: PinnedNote): String? {
         ensureChannel(context)
         val open = PendingIntent.getActivity(
             context, note.slot,
@@ -89,7 +134,7 @@ object Pins {
                 putString(EXTRA_SHORT_CRITICAL_TEXT, firstLine.take(10))
             })
             .build()
-        runCatching { nm(context).notify(note.slot, n) }
+        return runCatching { nm(context).notify(note.slot, n) }.exceptionOrNull()?.let { "${it.javaClass.simpleName}: ${it.message}" }
     }
 }
 

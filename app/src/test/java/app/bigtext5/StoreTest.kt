@@ -2,7 +2,6 @@ package app.bigtext5
 
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,16 +32,33 @@ class StoreTest {
         assertEquals(Fonts.all.size, Fonts.all.map { it.id }.toSet().size)
     }
 
-    @Test fun pinsStopAtThree() {
+    @Test fun pinsStopAtThreeAndPostNotifications() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        org.robolectric.Shadows.shadowOf(ctx as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
         Store.init(ctx)
         Store.update { AppState() }
-        repeat(3) { assertTrue(Pins.pin(ctx, "note $it", TextStyleSpec())) }
-        assertFalse(Pins.pin(ctx, "fourth", TextStyleSpec()))
+        assertEquals(null, Pins.diagnose(ctx))
+
+        repeat(3) { assertEquals(Pins.PinResult.Ok, Pins.pin(ctx, "note $it", TextStyleSpec())) }
+        assertEquals(Pins.PinResult.Full, Pins.pin(ctx, "fourth", TextStyleSpec()))
         assertEquals(listOf(1, 2, 3), Store.current.pins.map { it.slot })
+        assertEquals(setOf(1, 2, 3), nm.activeNotifications.map { it.id }.toSet())
+        val n = nm.activeNotifications.first { it.id == 1 }.notification
+        assertTrue("pins must be ongoing", n.flags and android.app.Notification.FLAG_ONGOING_EVENT != 0)
+        assertEquals(android.app.Notification.VISIBILITY_PUBLIC, n.visibility)
+
         Pins.unpin(ctx, 2)
-        assertTrue(Pins.pin(ctx, "again", TextStyleSpec()))
+        assertEquals(setOf(1, 3), nm.activeNotifications.map { it.id }.toSet())
+        assertEquals(Pins.PinResult.Ok, Pins.pin(ctx, "again", TextStyleSpec()))
         assertEquals(setOf(1, 2, 3), Store.current.pins.map { it.slot }.toSet())
-        assertFalse(Pins.pin(ctx, "   ", TextStyleSpec()))
+        assertEquals(Pins.PinResult.Blank, Pins.pin(ctx, "   ", TextStyleSpec()))
+    }
+
+    @Test fun diagnoseSpotsMissingPermission() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        org.robolectric.Shadows.shadowOf(ctx as android.app.Application).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val p = Pins.diagnose(ctx)
+        assertTrue(p != null && !p.fixInChannel)
     }
 }

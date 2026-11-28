@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Rule
@@ -35,6 +36,7 @@ class UiTest {
         override fun showFullScreen(text: String, style: TextStyleSpec) {}
         override fun pin(text: String, style: TextStyleSpec) {}
         override fun unpin(slot: Int) {}
+        override fun openNotificationSettings(channel: Boolean) {}
         override fun readLicence(fontFile: String) = ""
     }
 
@@ -53,7 +55,7 @@ class UiTest {
         }
         compose.setContent { AppTheme { MainScreen(noActions) } }
         compose.onNodeWithText("Big Text 5").assertExists()
-        compose.onNodeWithText("Pin (1/3)").assertExists()
+        compose.onNodeWithText("Pin to notifications (1/3)").assertIsEnabled()
         save("main")
     }
 

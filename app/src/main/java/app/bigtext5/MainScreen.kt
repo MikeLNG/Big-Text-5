@@ -30,7 +30,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -66,12 +65,18 @@ interface MainActions {
     fun showFullScreen(text: String, style: TextStyleSpec)
     fun pin(text: String, style: TextStyleSpec)
     fun unpin(slot: Int)
+    fun openNotificationSettings(channel: Boolean)
     fun readLicence(fontFile: String): String
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(actions: MainActions) {
+fun MainScreen(
+    actions: MainActions,
+    status: Pins.Problem? = null,
+    pinMessage: String? = null,
+    onDismissMessage: () -> Unit = {},
+) {
     val s by Store.state.collectAsState()
     var fontPicker by remember { mutableStateOf(false) }
     var savePreset by remember { mutableStateOf(false) }
@@ -84,6 +89,22 @@ fun MainScreen(actions: MainActions) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = pad.calculateTopPadding() + 4.dp, bottom = pad.calculateBottomPadding() + 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (status != null) item {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(status.message, style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = { actions.openNotificationSettings(status.fixInChannel) }) {
+                            Text(if (status.fixInChannel) "Open Pinned notes settings" else "Open notification settings")
+                        }
+                    }
+                }
+            }
             item {
                 OutlinedTextField(
                     value = s.text,
@@ -101,21 +122,29 @@ fun MainScreen(actions: MainActions) {
                 )
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Both buttons stay solid; a blank text box gets a message instead of a greyed-out button.
+                var typeFirst by remember { mutableStateOf(false) }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        onClick = { actions.showFullScreen(s.text, s.style) },
-                        enabled = s.text.isNotBlank(), modifier = Modifier.weight(1f),
-                    ) { Text("Full screen") }
-                    FilledTonalButton(
-                        onClick = { actions.pin(s.text, s.style) },
-                        enabled = s.text.isNotBlank() && s.canPin, modifier = Modifier.weight(1f),
-                    ) { Text("Pin (${s.pins.size}/${AppState.MAX_PINS})") }
+                        onClick = { if (s.text.isBlank()) typeFirst = true else actions.showFullScreen(s.text, s.style) },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    ) { Text("Full screen", fontSize = 17.sp) }
+                    Button(
+                        onClick = { if (s.text.isBlank()) typeFirst = true else actions.pin(s.text, s.style) },
+                        enabled = s.canPin,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    ) { Text("Pin to notifications (${s.pins.size}/${AppState.MAX_PINS})", fontSize = 17.sp) }
+                    Text(
+                        when {
+                            !s.canPin -> "All ${AppState.MAX_PINS} pins used. Remove one below to pin another."
+                            typeFirst && s.text.isBlank() -> "Type something first."
+                            else -> "Nothing shows in your notifications until you pin something."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (!s.canPin || (typeFirst && s.text.isBlank())) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                if (!s.canPin) Text(
-                    "All ${AppState.MAX_PINS} pins used. Remove one to pin another.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
             }
 
             item { SectionTitle("Presets") }
@@ -198,6 +227,15 @@ fun MainScreen(actions: MainActions) {
         )
     }
     if (licences) LicencesDialog(actions, onDismiss = { licences = false })
+    if (pinMessage != null) AlertDialog(
+        onDismissRequest = onDismissMessage,
+        title = { Text("Pin") },
+        text = { Text(pinMessage) },
+        confirmButton = { TextButton(onClick = onDismissMessage) { Text("OK") } },
+        dismissButton = if (status != null) {
+            { TextButton(onClick = { onDismissMessage(); actions.openNotificationSettings(status.fixInChannel) }) { Text("Open settings") } }
+        } else null,
+    )
 }
 
 @Composable
