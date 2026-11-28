@@ -114,9 +114,13 @@ object Pins {
     const val ACTION_LAUNCH = "app.bigtext5.LAUNCH"
     private const val LAUNCH_ID_BASE = 100
 
+    // Explicit components: the receivers have no intent filters, so an action alone never reaches them.
+    internal fun launchIntent(context: Context) = Intent(context, LaunchReceiver::class.java).setAction(ACTION_LAUNCH)
+    internal fun dismissIntent(context: Context) = Intent(context, PinDismissedReceiver::class.java).setAction(ACTION_DISMISSED)
+
     private fun launchViaReceiver(context: Context, slot: Int) = PendingIntent.getBroadcast(
         context, 10 + slot,
-        Intent(ACTION_LAUNCH).setPackage(context.packageName).putExtra(EXTRA_SLOT, slot),
+        launchIntent(context).putExtra(EXTRA_SLOT, slot),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
@@ -174,7 +178,7 @@ object Pins {
         )
         val dismissed = PendingIntent.getBroadcast(
             context, note.slot,
-            Intent(ACTION_DISMISSED).setPackage(context.packageName).putExtra(EXTRA_SLOT, note.slot),
+            dismissIntent(context).putExtra(EXTRA_SLOT, note.slot),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val firstLine = note.text.lineSequence().first().trim()

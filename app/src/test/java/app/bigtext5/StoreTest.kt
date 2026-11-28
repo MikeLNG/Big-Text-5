@@ -73,6 +73,14 @@ class StoreTest {
         assertTrue(nm.activeNotifications.none { it.id == 101 })
     }
 
+    @Test fun notificationBroadcastsReachTheirReceivers() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val pm = ctx.packageManager
+        fun target(i: android.content.Intent) = pm.queryBroadcastReceivers(i, 0).map { it.activityInfo.name }
+        assertEquals(listOf(LaunchReceiver::class.java.name), target(Pins.launchIntent(ctx)))
+        assertEquals(listOf(PinDismissedReceiver::class.java.name), target(Pins.dismissIntent(ctx)))
+    }
+
     @Test fun diagnoseSpotsMissingPermission() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         org.robolectric.Shadows.shadowOf(ctx as android.app.Application).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
