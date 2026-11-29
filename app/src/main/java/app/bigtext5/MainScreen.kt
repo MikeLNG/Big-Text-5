@@ -94,9 +94,14 @@ fun MainScreen(
 
     Scaffold(topBar = { TopAppBar(title = { Text("Big Text 5") }) }) { pad ->
         Column(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()).imePadding()) {
-            // ---- fixed: text box, the 3 pin slots, divider ----
+            // ---- fixed: preview, text box, the 3 pin slots, divider ----
             Column(Modifier.padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Landscape-shaped preview of what full screen will look like; updates as you type.
+                AutoFitText(
+                    s.text.ifBlank { "Type something below" }, s.style,
+                    Modifier.fillMaxWidth().aspectRatio(3f).clip(RoundedCornerShape(16.dp)), padding = 8.dp,
+                )
                 InputBox(
                     text = s.text,
                     canPin = s.canPin,
@@ -140,29 +145,6 @@ fun MainScreen(
                         }
                     }
                 }
-                item {
-                    // Landscape-shaped preview of what full screen will look like.
-                    AutoFitText(
-                        s.text.ifBlank { "Type something above" }, s.style,
-                        Modifier.fillMaxWidth().aspectRatio(2f).clip(RoundedCornerShape(16.dp)), padding = 10.dp,
-                    )
-                }
-
-                item { SectionTitle("Presets") }
-                item {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(s.presets, key = { it.id }) { p ->
-                            PresetCard(p.name, p.style, selected = p.style == s.style,
-                                onClick = { Store.update { it.copy(style = p.style) } },
-                                onLongClick = { editPreset = p })
-                        }
-                        item { SavePresetCard { savePreset = true } }
-                    }
-                    if (s.presets.isNotEmpty()) Text("Tap to use, long-press to rename or delete.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 6.dp))
-                }
-
                 item { SectionTitle("Font") }
                 item {
                     Card(onClick = { fontPicker = true }, modifier = Modifier.fillMaxWidth()) {
@@ -189,6 +171,21 @@ fun MainScreen(
 
                 item { SectionTitle("Colours") }
                 item { ColoursSection(s.style) }
+
+                item { SectionTitle("Presets") }
+                item {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(s.presets, key = { it.id }) { p ->
+                            PresetCard(p.name, p.style, selected = p.style == s.style,
+                                onClick = { Store.update { it.copy(style = p.style) } },
+                                onLongClick = { editPreset = p })
+                        }
+                        item { SavePresetCard { savePreset = true } }
+                    }
+                    if (s.presets.isNotEmpty()) Text("Tap to use, long-press to rename or delete.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp))
+                }
 
                 item {
                     HorizontalDivider()
@@ -349,13 +346,13 @@ private fun InputBox(text: String, canPin: Boolean, onText: (String) -> Unit, on
             value = text,
             onValueChange = onText,
             placeholder = { Text("Type anything") },
-            minLines = 3,
+            minLines = 1,
             maxLines = 3,
             // Keeps the text clear of the two buttons.
             trailingIcon = { Spacer(Modifier.width(SmallRound * 2 + 14.dp)) },
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilledTonalIconButton(onClick = onFullScreen, enabled = text.isNotBlank(), modifier = Modifier.size(SmallRound)) {
                 Icon(painterResource(R.drawable.ic_fullscreen), contentDescription = "Full screen", modifier = Modifier.size(20.dp))
             }
